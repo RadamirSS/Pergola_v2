@@ -25,3 +25,10 @@
 - Installed locked dependencies with Node 24, passed TypeScript and 22 unit tests, ran ESLint with zero errors, and built both the inherited Cloudflare edition and the Vercel Next.js edition.
 - Refined colours and logo against both original design references, added self-hosted Latin and Cyrillic font subsets, and preserved guest quote cancellation within the guest archive.
 - Prepared the existing Vercel project for the `vercel` root and verified that its production domain is assigned.
+
+## Local acceptance
+
+- Tested the production build in Chromium at 1440 × 900, 768 × 1024 and 390 × 844. Model changes, dimensions, options, totals, all three locales, saved quote reload and cancellation passed.
+- Italian and Russian PDFs downloaded and had the proper title, total, demo disclaimer and catalogue attribution.
+- Admin login protection, VAT, discounts, installation, delivery, settings, product review, catalogue import/export, issuance, internal confirmation and separate guest archive passed.
+- No unexpected browser console, HTTP or asset errors in the acceptance paths.
