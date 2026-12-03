@@ -5,13 +5,13 @@ import type { Quote } from './types';
 import { formatEuro, formatDate, translateText, type Locale } from './i18n/index';
 
 /** Downloadable PDF built from the immutable quote snapshot. */
-export async function createQuotePdf(quote: Quote, locale: Locale = 'it') {
+export async function createQuotePdf(quote: Quote, locale: Locale = 'it', demoLogo?: Uint8Array) {
   const t = (text: string) => translateText(text, locale);
   const euro = (cents: number) => formatEuro(cents, locale);
   const date = (value: string) => formatDate(value, locale);
   const pdf = await PDFDocument.create();pdf.registerFontkit(fontkit);
   const font = await pdf.embedFont(Uint8Array.from(atob(fontBase64), c => c.charCodeAt(0)), { subset: true });
-  const ink = rgb(.12,.2,.17), muted = rgb(.4,.43,.4), gold = rgb(.62,.45,.25);
+  const ink = rgb(.14,.14,.12), muted = rgb(.40,.39,.35), gold = rgb(.47,.37,.09);
   let page = pdf.addPage([595.28,841.89]), y = 788;
   const snap = quote.snapshot;
   const newPage = () => { page = pdf.addPage([595.28,841.89]); y = 788; };
@@ -28,10 +28,21 @@ export async function createQuotePdf(quote: Quote, locale: Locale = 'it') {
     }
     if (line) { if(y<65)newPage();page.drawText(line,{x,y,size,font,color});y-=size+6; }
   };
-  draw(snap.company.name,26);draw(t('CONFIGURAZIONI SU MISURA'),8,gold);y-=13;
+  if (demoLogo) {
+    const logo = await pdf.embedPng(demoLogo);
+    page.drawRectangle({ x: 45, y: 765, width: 505, height: 3, color: rgb(.92,.9,.21) });
+    page.drawImage(logo, { x: 454, y: 777, ...logo.scaleToFit(96, 46) });
+    page.drawText('Nuccia Tende', { x: 45, y: 789, size: 25, font, color: ink });
+    y = 744;
+    draw(t('DOCUMENTO DIMOSTRATIVO · NON COSTITUISCE OFFERTA'), 10, gold);
+    if (snap.company.name !== 'Nuccia Tende') draw(snap.company.name, 14);
+  } else {
+    draw(snap.company.name,26);
+  }
+  draw(t('CONFIGURAZIONI SU MISURA'),8,gold);y-=13;
   draw(`${quote.number} · ${date(quote.createdAt)}`,13);
   const labels = { draft:'BOZZA - NON COSTITUISCE OFFERTA', review:'RICHIESTA DI VERIFICA - NON COSTITUISCE OFFERTA', issued:'PREVENTIVO', accepted:'ORDINE CONFERMATO INTERNAMENTE', cancelled:'DOCUMENTO ANNULLATO' };
-  draw(t(labels[quote.status]),10,gold);y-=10;
+  if (!demoLogo || quote.status !== 'issued') draw(t(labels[quote.status]),10,gold);y-=10;
   draw([snap.company.address,snap.company.vatNumber && `P. IVA ${snap.company.vatNumber}`,snap.company.email,snap.company.phone].filter(Boolean).join(' · '),9,muted);
   y-=12;draw(t('CLIENTE'),9,gold);draw(snap.client.name,13);draw([snap.client.address,snap.client.email,snap.client.phone].filter(Boolean).join(' · '),10);y-=12;
   draw(t('CONFIGURAZIONE'),9,gold);draw(t(snap.calculation.productName),17);draw(t(snap.calculation.variantLabel));

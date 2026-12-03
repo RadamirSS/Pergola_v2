@@ -3,11 +3,11 @@ import "./globals.css";
 import { I18nProvider } from '../lib/i18n/provider';
 
 export const metadata: Metadata = {
-  title: "IC Tende — Configuratore",
-  description: "Configura tende, pergole e schermature su misura. Prezzi dal catalogo IC Tende, preventivi e archivio condiviso.",
+  title: "Nuccia Tende — Configuratore dimostrativo",
+  description: "Configura pergole, tende e schermature su misura e scarica un preventivo dimostrativo.",
   icons: {
-    icon: "/favicon.svg",
-    shortcut: "/favicon.svg",
+    icon: "/favicon.png",
+    shortcut: "/favicon.png",
   },
 };
 

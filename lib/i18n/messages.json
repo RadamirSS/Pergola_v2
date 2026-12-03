@@ -1378,5 +1378,65 @@
   "base": {
     "en": "base",
     "ru": "база"
+  },
+  "Catalogo dimostrativo": {
+    "en": "Demo catalogue",
+    "ru": "Демонстрационный каталог"
+  },
+  "Stiamo preparando il catalogo dimostrativo…": {
+    "en": "Loading the demo catalogue…",
+    "ru": "Загружаем демонстрационный каталог…"
+  },
+  "Pergole e tende ": {
+    "en": "Pergolas and awnings ",
+    "ru": "Перголы и маркизы "
+  },
+  "su misura.": {
+    "en": "made to measure.",
+    "ru": "по вашим размерам."
+  },
+  "Scegli un modello, personalizza misure e finiture e scarica il PDF del tuo progetto.": {
+    "en": "Choose a model, customise its dimensions and finishes, and download your project PDF.",
+    "ru": "Выберите модель, настройте размеры и отделку и скачайте проект в PDF."
+  },
+  "Prezzi dimostrativi": {
+    "en": "Demo prices",
+    "ru": "Демонстрационные цены"
+  },
+  "Listino IC Tende 2023": {
+    "en": "IC Tende 2023 price list",
+    "ru": "Прайс-лист IC Tende 2023"
+  },
+  "Demo": {
+    "en": "Demo",
+    "ru": "Демо"
+  },
+  "Fonte dei prezzi": {
+    "en": "Price source",
+    "ru": "Источник цен"
+  },
+  "Prezzi dimostrativi dal listino IC Tende 2023. Non costituiscono un’offerta Nuccia Tende.": {
+    "en": "Demo prices from the IC Tende 2023 price list. These do not constitute a Nuccia Tende offer.",
+    "ru": "Демонстрационные цены из прайс-листа IC Tende 2023. Они не являются предложением Nuccia Tende."
+  },
+  "DOCUMENTO DIMOSTRATIVO · NON COSTITUISCE OFFERTA": {
+    "en": "DEMO DOCUMENT · NOT AN OFFER",
+    "ru": "ДЕМОНСТРАЦИОННЫЙ ДОКУМЕНТ · НЕ ЯВЛЯЕТСЯ ОФЕРТОЙ"
+  },
+  "Archivio su questo browser": {
+    "en": "Archive in this browser",
+    "ru": "Архив в этом браузере"
+  },
+  "I progetti e le impostazioni di questa demo sono salvati in questo browser. Usa solo dati di esempio.": {
+    "en": "Projects and settings for this demo are saved in this browser. Use sample data only.",
+    "ru": "Проекты и настройки демоверсии хранятся в этом браузере. Используйте только вымышленные данные."
+  },
+  "Usa solo dati di esempio.": {
+    "en": "Use sample data only.",
+    "ru": "Используйте только вымышленные данные."
+  },
+  "Archivio del browser non disponibile.": {
+    "en": "Browser storage is unavailable.",
+    "ru": "Хранилище браузера недоступно."
   }
 }

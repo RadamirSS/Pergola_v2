@@ -9,7 +9,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const query = new URLSearchParams(window.location.search).get('lang');
     let saved: string | null = null;
     try { saved = localStorage.getItem('pergola.locale'); } catch { /* Browser may disable storage. */ }
-    setLanguage(normalizeLocale(query ?? saved ?? navigator.language));
+    setLanguage(normalizeLocale(query ?? saved ?? 'it'));
   }, []);
   useEffect(() => { document.documentElement.lang = locale; }, [locale]);
   const setLocale = useCallback((language: Locale) => {
