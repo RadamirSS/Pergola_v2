@@ -1,4 +1,11 @@
-# Pergola v1
+# Pergola v2 · Nuccia Tende
+
+The [public demo](https://pergola-v2.vercel.app) runs on Next.js and uses the
+original IC Tende 2023 catalogue as clearly marked sample data. Design, PDFs and
+metadata are branded for Nuccia Tende. For the demo archive, admin access and
+deployment, see [vercel/README.md](vercel/README.md).
+
+## Inherited Cloudflare edition
 
 An independent Italian configurator for IC Tende products: catalogue-based pricing,
 technical review, saved quotations, PDF documents and internal order confirmation.

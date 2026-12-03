@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { ArrowDownToLine, ArrowLeft, ArrowRight, BadgeCheck, BookOpen, Check, ChevronDown, ChevronRight, CircleHelp, ClipboardList, Copy, FileCheck2, FilePlus2, FileText, FolderOpen, House, ImageOff, Leaf, LoaderCircle, LockKeyhole, Package, PanelTop, Plus, Ruler, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Sun, Trees, TriangleAlert, X } from 'lucide-react';
 import { calculate, defaultCompany, emptySelection } from '../lib/pricing';
 import { useI18n } from '../lib/i18n/provider';
@@ -27,7 +28,7 @@ function Field({ label, children, hint }: {
     children: ReactNode;
     hint?: string;
 }) {
-    const { localize, t } = useI18n();
+    const { localize } = useI18n();
     return <label className="field"><span>{localize(label)}</span>{localize(children)}{localize(hint && <small>{localize(hint)}</small>)}</label>;
 }
 function SectionTitle({ n, title, aside }: {
@@ -35,24 +36,39 @@ function SectionTitle({ n, title, aside }: {
     title: string;
     aside?: string;
 }) {
-    const { localize, t } = useI18n();
+    const { localize } = useI18n();
     return <div className="section-title"><span className="step-number">{localize(n)}</span><h2>{localize(title)}</h2>{localize(aside && <span className="section-aside">{localize(aside)}</span>)}</div>;
 }
 function Source({ pages }: {
     pages: number[];
-}) { const { localize, t } = useI18n(); return <span className="source"><BookOpen size={13}/>{localize(" Listino \u00B7 p. ")}{localize(pages.join(', '))}</span>; }
+}) { const { localize } = useI18n(); return <span className="source"><BookOpen size={13}/>{localize(" Listino \u00B7 p. ")}{localize(pages.join(', '))}</span>; }
 function Status({ status }: {
     status: QuoteStatus;
-}) { const { localize, t } = useI18n(); return <span className={`badge ${status}`}>{localize(statusLabels[status])}</span>; }
-export default function Workspace({ chatGPTSignIn = true, publicMode = false, apiPrefix = '/api' }: {
+}) { const { localize } = useI18n(); return <span className={`badge ${status}`}>{localize(statusLabels[status])}</span>; }
+export default function Workspace({ chatGPTSignIn = true, publicMode = false, demoMode = false, apiPrefix = '/api' }: {
     chatGPTSignIn?: boolean;
     publicMode?: boolean;
+    demoMode?: boolean;
     apiPrefix?: string;
 }) {
     const { locale, setLocale, t, localize } = useI18n();
     const euro = (cents: number) => formatEuro(cents, locale);
     const date = (value: string) => formatDate(value, locale);
-    function api<T>(path: string, options?: RequestInit) { return requestApi<T>(path === '/api/session' ? path : path.replace(/^\/api/, apiPrefix), { ...options, headers: { ...options?.headers, 'x-pergola-language': locale } }); }
+    async function demoAdminKey() {
+        const { archiveKey } = await requestApi<{ archiveKey: string }>('/api/session', { cache: 'no-store' });
+        const bytes = Uint8Array.from(atob(archiveKey.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+        return crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
+    }
+    async function api<T>(path: string, options?: RequestInit): Promise<T> {
+        if (demoMode && path !== '/api/session') {
+            const key = publicMode ? null : await demoAdminKey();
+            const { demoRequest } = await import('../lib/demo-archive');
+            return await demoRequest(path, options, key) as T;
+        }
+        return requestApi<T>(path === '/api/session' ? path : path.replace(/^\/api/, apiPrefix), {
+            ...options, headers: { ...options?.headers, 'x-pergola-language': locale },
+        });
+    }
     const [workspace, setWorkspace] = useState<WorkspaceData | null>(null);
     const [selection, setSelection] = useState<Selection | null>(null);
     const [tab, setTab] = useState<Tab>('config');
@@ -85,7 +101,12 @@ export default function Workspace({ chatGPTSignIn = true, publicMode = false, ap
             setError((e as Error).message);
         }
     }
-    useEffect(() => { void load(); }, []);
+    const loadInitial = useEffectEvent(load);
+    useEffect(() => {
+        // Read browser storage or the configured backend once the page mounts.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        void loadInitial();
+    }, []);
     useEffect(() => { if (!toast)
         return; const t = setTimeout(() => setToast(''), 4500); return () => clearTimeout(t); }, [toast]);
     useEffect(() => { requestKey.current = ''; }, [selection, client]);
@@ -93,6 +114,8 @@ export default function Workspace({ chatGPTSignIn = true, publicMode = false, ap
         if (!workspace)
             return;
         const reviewed = workspace.catalog.products.find(p => p.id === reviewId);
+        // Populate the editable review fields when the selected model or workspace changes.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setReviewStatus(workspace.reviews[reviewId]?.status ?? reviewed?.review ?? 'pending');
         setReviewNote(workspace.reviews[reviewId]?.note ?? '');
     }, [workspace, reviewId]);
@@ -111,8 +134,13 @@ export default function Workspace({ chatGPTSignIn = true, publicMode = false, ap
             setQuotesLoading(false);
         }
     }
-    useEffect(() => { if (tab === 'history' && workspace)
-        void loadQuotes(); }, [tab, Boolean(workspace)]);
+    const refreshQuotes = useEffectEvent(loadQuotes);
+    const workspaceReady = workspace !== null;
+    useEffect(() => {
+        // Keep the archive list in sync with browser storage when the tab opens.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        if (tab === 'history' && workspaceReady) void refreshQuotes();
+    }, [tab, workspaceReady]);
     const product = workspace?.catalog.products.find(p => p.id === selection?.productId);
     const category = workspace?.catalog.categories.find(c => c.id === product?.categoryId);
     const calculation = useMemo(() => workspace && product && selection ? calculate(product, selection, workspace.catalog.version, workspace.company, workspace.reviews[product.id]) : null, [workspace, product, selection]);
@@ -207,6 +235,28 @@ export default function Workspace({ chatGPTSignIn = true, publicMode = false, ap
             setBusy(false);
         }
     }
+    async function downloadDemoPdf(quote: Quote) {
+        setBusy(true);
+        setError('');
+        try {
+            if (!publicMode) await demoAdminKey();
+            const [logo, { createQuotePdf }] = await Promise.all([
+                fetch('/brand/nuccia-tende.png'), import('../lib/pdf'),
+            ]);
+            if (!logo.ok) throw new Error('Operazione non completata.');
+            const bytes = await createQuotePdf(quote, locale, new Uint8Array(await logo.arrayBuffer()));
+            const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${quote.number}-${locale}.pdf`;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (error) {
+            setError(error instanceof Error ? error.message : 'Operazione non completata.');
+        } finally {
+            setBusy(false);
+        }
+    }
     function exportCatalog() {
         const url = URL.createObjectURL(new Blob([JSON.stringify(workspace?.catalog, null, 2)], { type: 'application/json' }));
         const a = document.createElement('a');
@@ -237,24 +287,25 @@ export default function Workspace({ chatGPTSignIn = true, publicMode = false, ap
     return <div className="app-shell">
     <a className="skip-link" href="#main-content">{localize("Vai al contenuto")}</a>
     <aside className="sidebar">
-      <a className="brand" href="/" aria-label="Nuccia Tende"><img src="/brand/nuccia-tende.png" alt="" width="58" height="34" /><span>Nuccia Tende</span></a>
+      <Link className="brand" href="/" aria-label="Nuccia Tende"><img src="/brand/nuccia-tende.png" alt="" width="58" height="34" /><span>Nuccia Tende</span></Link>
       <div className="nav-label">{localize("AREA DI LAVORO")}</div>
       <nav aria-label={t("Navigazione principale")}>{localize(nav.map(({ id, label, icon: Icon }) => <button key={id} className={`nav-item ${tab === id ? 'active' : ''}`} onClick={() => { setTab(id); setOpened(null); setError(''); }} aria-current={tab === id ? 'page' : undefined}><Icon size={18}/><span>{localize(label)}</span>{localize(id === 'ai' ? <span className="soon-dot" title={t("Non disponibile")}/> : tab === id && <ChevronRight size={14}/>)}</button>))}</nav>
       <div className="sidebar-bottom"><div className="catalog-stamp"><BookOpen size={21}/><div><strong>{t("Catalogo dimostrativo")}</strong><span>IC Tende · 2023</span></div></div></div>
     </aside>
     <div className="main-wrap">
-      <header className="topbar"><div className="language-switch" role="group" aria-label={t('Lingua')}>{(['it', 'en', 'ru'] as const).map(language => <button type="button" key={language} lang={language} aria-label={{it:'Italiano',en:'English',ru:'Русский'}[language]} aria-pressed={locale === language} onClick={() => setLocale(language)}>{language.toUpperCase()}</button>)}</div><div><span className="breadcrumb">{localize("Area di lavoro")}</span><ChevronRight size={13}/><strong>{localize(nav.find(n => n.id === tab)?.label)}</strong></div><span className={`connection ${workspace ? 'connected' : ''}`}><i />{localize(workspace ? 'Archivio connesso' : 'Connessione archivio')}</span></header>
+      <header className="topbar"><div className="language-switch" role="group" aria-label={t('Lingua')}>{(['it', 'en', 'ru'] as const).map(language => <button type="button" key={language} lang={language} aria-label={{it:'Italiano',en:'English',ru:'Русский'}[language]} aria-pressed={locale === language} onClick={() => setLocale(language)}>{language.toUpperCase()}</button>)}</div><div><span className="breadcrumb">{localize("Area di lavoro")}</span><ChevronRight size={13}/><strong>{localize(nav.find(n => n.id === tab)?.label)}</strong></div><span className={`connection ${workspace ? 'connected' : ''}`}><i />{localize(workspace ? (demoMode ? 'Archivio su questo browser' : 'Archivio connesso') : 'Connessione archivio')}</span></header>
       <main id="main-content">
         {localize(error && <div role="alert" className="global-error"><TriangleAlert size={18}/><span>{localize(error)}</span><button aria-label={t("Chiudi errore")} onClick={() => setError('')}><X size={17}/></button></div>)}
         {!workspace ? <div className="loading-page"><Leaf size={36}/><h1>{localize("Il tuo spazio di lavoro.")}</h1><p>{localize(error ? 'Accedi o riprova a collegare l’archivio.' : 'Stiamo preparando il catalogo dimostrativo…')}</p>{localize(!error ? <LoaderCircle className="spin"/> : <><button className="primary" onClick={() => void load()}>{localize("Riprova")}</button>{localize(chatGPTSignIn && <a href="/signin-with-chatgpt?return_to=/" target="_top" className="text-link">{localize("Accedi con ChatGPT")}</a>)}{localize(!publicMode && <form className="access-form" onSubmit={async (e) => { e.preventDefault(); try {
             await api('/api/session', { method: 'POST', body: JSON.stringify({ token }) });
+            setToken('');
             void load();
         }
         catch (e) {
             setError((e as Error).message);
         } }}><label>{localize("Codice di accesso amministratore")}<input type="password" autoComplete="current-password" value={token} onChange={e => setToken(e.target.value)}/></label><button className="secondary">{localize("Accedi")}</button></form>)}</>)}</div> : <>
         {localize(tab === 'config' && product && selection && calculation && <>
-          <div className="page-heading brand-hero"><div className="hero-copy"><span className="eyebrow">{localize("CONFIGURATORE SU MISURA")}</span><h1>{localize("Pergole e tende ")}<em>{localize("su misura.")}</em></h1><p className="demo-note">{localize("Scegli un modello, personalizza misure e finiture e scarica il PDF del tuo progetto.")}</p></div><div className="heading-seal"><ShieldCheck size={18}/><span>{localize("Prezzi dimostrativi")}<br /><strong>{localize("Listino IC Tende 2023")}</strong></span></div></div>
+          <div className="page-heading brand-hero"><div className="hero-copy"><span className="eyebrow">{localize("CONFIGURATORE SU MISURA")}</span><h1>{localize("Pergole e tende")} <em>{localize("su misura.")}</em></h1><p className="demo-note">{localize("Scegli un modello, personalizza misure e finiture e scarica il PDF del tuo progetto.")}</p></div><div className="heading-seal"><ShieldCheck size={18}/><span>{localize("Prezzi dimostrativi")}<br /><strong>{localize("Listino IC Tende 2023")}</strong></span></div></div>
           <div className="category-strip" role="group" aria-label={t("Famiglie di prodotto")}>{localize(workspace.catalog.categories.map(c => <button key={c.id} aria-pressed={category?.id === c.id} className={`category-chip ${category?.id === c.id ? 'selected' : ''}`} onClick={() => chooseCategory(c.id)}>{localize(c.id === 'pergole' ? <House size={16}/> : c.id === 'bracci' ? <Sun size={16}/> : c.id === 'giardino' ? <Trees size={16}/> : c.id === 'gazebi' ? <Package size={16}/> : <PanelTop size={16}/>)}<span>{localize(c.name)}</span></button>))}</div>
           <div className="config-layout"><div className="config-main">
             <section className="card product-section"><SectionTitle n="01" title={t("Scegli il modello")} aside={t(`${products.length} modelli`)}/>
@@ -273,16 +324,16 @@ export default function Workspace({ chatGPTSignIn = true, publicMode = false, ap
               {localize([...new Set(product.options.map(o => o.group))].map(group => <Field key={group} label={t(({ tessuto: 'Tessuto', motore: 'Motorizzazione IC Tende', controllo: 'Comandi', sensore: 'Sensori', smart: 'Domotica', tettuccio: 'Tettuccio', tappi: 'Tappi tettuccio', molla: 'Molla', cucitura: 'Cucitura', confezione: 'Confezione' } as Record<string, string>)[group] ?? group)}><select value={selection.optionIds.find(id => product.options.find(o => o.id === id)?.group === group) ?? ''} onChange={e => toggleOption(e.target.value, group)}><option value="">{localize(group === 'tessuto' ? 'Tessuto di serie · incluso' : 'Nessuna opzione aggiunta')}</option>{localize(product.options.filter(o => o.group === group).map(o => <option key={o.id} value={o.id}>{localize(o.label)}{localize(" \u00B7 ")}{localize(o.unit === 'percent' ? `+${(o.basisPoints ?? 0) / 100}%` : euro(o.cents ?? 0) + (o.unit === 'width-m' ? ' / m' : ''))}</option>))}</select></Field>))}
               <details className="technical-notes"><summary><CircleHelp size={16}/>{localize(" Note tecniche e condizioni ")}<ChevronDown size={14}/></summary><ul>{localize(product.notes.map((n, i) => <li key={i}>{localize(n)}</li>))}<li>{localize("Prezzi del catalogo 2023: attualit\u00E0 da confermare con il produttore.")}</li></ul></details>
             </section>
-            <section className="card section-pad"><SectionTitle n="04" title={t("Prepara il preventivo")}/><div className="field-grid"><Field label={t("Cliente / ragione sociale *")}><input id="client-name" required maxLength={500} autoComplete="organization" placeholder={t("Nome del cliente")} value={client.name} onChange={e => setClient({ ...client, name: e.target.value })}/></Field><Field label={t("Indirizzo del progetto")}><input maxLength={500} autoComplete="street-address" placeholder={t("Via, citt\u00E0")} value={client.address} onChange={e => setClient({ ...client, address: e.target.value })}/></Field><Field label={t("Email")}><input type="email" maxLength={254} autoComplete="email" placeholder={t("nome@esempio.it")} value={client.email} onChange={e => setClient({ ...client, email: e.target.value })}/></Field><Field label={t("Telefono")}><input type="tel" maxLength={100} autoComplete="tel" placeholder={t("+39 \u2026")} value={client.phone} onChange={e => setClient({ ...client, phone: e.target.value })}/></Field></div>{localize(!publicMode && <div className="field-grid three"><Field label={t("Posa in opera \u00B7 totale \u20AC")}><input type="number" min="0" max="1000000" step="0.01" value={selection.installationCents / 100} onChange={e => change('installationCents', Math.round(Number(e.target.value) * 100))}/></Field><Field label={t("Trasporto \u00B7 totale \u20AC")}><input type="number" min="0" max="1000000" step="0.01" value={selection.deliveryCents / 100} onChange={e => change('deliveryCents', Math.round(Number(e.target.value) * 100))}/></Field><Field label={t("Sconto prodotti %")}><input type="number" min="0" max="50" step="0.1" value={selection.discountBasisPoints / 100} onChange={e => change('discountBasisPoints', Math.round(Number(e.target.value) * 100))}/></Field></div>)}<Field label={t("Note del progetto")}><textarea rows={3} maxLength={3000} placeholder={t("Esigenze particolari, dettagli da confermare\u2026")} value={client.notes} onChange={e => setClient({ ...client, notes: e.target.value })}/></Field></section>
+            <section className="card section-pad"><SectionTitle n="04" title={t("Prepara il preventivo")}/><div className="field-grid"><Field label={t("Cliente / ragione sociale *")} hint={demoMode ? t("Usa solo dati di esempio.") : undefined}><input id="client-name" required maxLength={500} autoComplete="organization" placeholder={t("Nome del cliente")} value={client.name} onChange={e => setClient({ ...client, name: e.target.value })}/></Field><Field label={t("Indirizzo del progetto")}><input maxLength={500} autoComplete="street-address" placeholder={t("Via, citt\u00E0")} value={client.address} onChange={e => setClient({ ...client, address: e.target.value })}/></Field><Field label={t("Email")}><input type="email" maxLength={254} autoComplete="email" placeholder={t("nome@esempio.it")} value={client.email} onChange={e => setClient({ ...client, email: e.target.value })}/></Field><Field label={t("Telefono")}><input type="tel" maxLength={100} autoComplete="tel" placeholder={t("+39 \u2026")} value={client.phone} onChange={e => setClient({ ...client, phone: e.target.value })}/></Field></div>{localize(!publicMode && <div className="field-grid three"><Field label={t("Posa in opera \u00B7 totale \u20AC")}><input type="number" min="0" max="1000000" step="0.01" value={selection.installationCents / 100} onChange={e => change('installationCents', Math.round(Number(e.target.value) * 100))}/></Field><Field label={t("Trasporto \u00B7 totale \u20AC")}><input type="number" min="0" max="1000000" step="0.01" value={selection.deliveryCents / 100} onChange={e => change('deliveryCents', Math.round(Number(e.target.value) * 100))}/></Field><Field label={t("Sconto prodotti %")}><input type="number" min="0" max="50" step="0.1" value={selection.discountBasisPoints / 100} onChange={e => change('discountBasisPoints', Math.round(Number(e.target.value) * 100))}/></Field></div>)}<Field label={t("Note del progetto")}><textarea rows={3} maxLength={3000} placeholder={t("Esigenze particolari, dettagli da confermare\u2026")} value={client.notes} onChange={e => setClient({ ...client, notes: e.target.value })}/></Field></section>
           </div><aside className="summary-wrap"><section className="summary-card"><div className="summary-title"><ClipboardList size={19}/><h2>{localize("Il tuo progetto")}</h2><span className="live-label">{t("Demo")}</span></div><div className="summary-product"><span className="eyebrow">{localize(category?.name)}</span><h3>{localize(product.name)}</h3><p>{localize(product.type === 'fixed' ? calculation.variantLabel : `${selection.widthCm} × ${selection.depthCm} cm · ${selection.quantity} ${selection.quantity === 1 ? 'pezzo' : 'pezzi'}`)}</p><span>{localize(calculation.colorLabel)}</span></div><div className="summary-lines">{localize(calculation.lines.map((line, i) => <div key={i}><span>{localize(line.label)}</span><strong>{localize(euro(line.cents))}</strong></div>))}{localize(!calculation.available && <p className="small muted">{localize("Completa una configurazione valida per calcolare il prezzo.")}</p>)}</div><div className="summary-tax"><div><span>{localize("Imponibile")}</span><strong>{localize(euro(calculation.subtotalCents))}</strong></div><div><span>{localize("IVA ")}{localize(workspace.company.vatBasisPoints / 100)}{localize("%")}</span><span>{localize(euro(calculation.vatCents))}</span></div></div><div className="summary-total"><span>{localize("Totale progetto")}<small>{localize("IVA inclusa")}</small></span><strong>{localize(calculation.available ? euro(calculation.totalCents) : '—')}</strong></div>
               {localize(calculation.errors.map((e, i) => <div className="notice danger" key={i}><TriangleAlert size={15}/><span>{localize(e)}</span></div>))}{localize(calculation.warnings.map((w, i) => <div className="notice" key={i}><CircleHelp size={15}/><span>{localize(w)}</span></div>))}
               <button className="primary full" disabled={busy || !calculation.available} onClick={() => void saveQuote(false)}>{localize(busy ? <LoaderCircle className="spin" size={17}/> : <FilePlus2 size={17}/>)} {localize(calculation.issuable ? (publicMode ? 'Salva progetto e PDF' : 'Salva bozza') : 'Richiedi verifica')}<ArrowRight size={16}/></button>
               {localize(!publicMode && calculation.issuable && <button className="secondary full" disabled={busy} onClick={() => void saveQuote(true)}><FileCheck2 size={16}/>{localize(" Emetti preventivo")}</button>)}
-              <div className="summary-foot"><ShieldCheck size={14}/><span>{localize(publicMode ? 'I tuoi progetti sono visibili solo da questo browser.' : 'Salvataggio nell’archivio condiviso.')}<br />{localize("PDF disponibile dopo il salvataggio.")}</span></div></section><div className="source-card"><BookOpen size={19}/><div><strong>{localize("Fonte dei prezzi")}</strong><p>{localize("Prezzi dimostrativi dal listino IC Tende 2023. Non costituiscono un’offerta Nuccia Tende.")}</p><Source pages={variant ? [variant.page] : product.pages}/></div></div><div className="ai-mini"><ImageOff size={20}/><span>{localize("Visualizzazione AI")}<small>{localize("Funzione temporaneamente non disponibile")}</small></span><LockKeyhole size={13}/></div></aside></div>
+              <div className="summary-foot"><ShieldCheck size={14}/><span>{localize(demoMode ? 'Archivio su questo browser' : publicMode ? 'I tuoi progetti sono visibili solo da questo browser.' : 'Salvataggio nell’archivio condiviso.')}<br />{localize("PDF disponibile dopo il salvataggio.")}</span></div></section><div className="source-card"><BookOpen size={19}/><div><strong>{localize("Fonte dei prezzi")}</strong><p>{localize("Prezzi dimostrativi dal listino IC Tende 2023. Non costituiscono un’offerta Nuccia Tende.")}</p><Source pages={variant ? [variant.page] : product.pages}/></div></div><div className="ai-mini"><ImageOff size={20}/><span>{localize("Visualizzazione AI")}<small>{localize("Funzione temporaneamente non disponibile")}</small></span><LockKeyhole size={13}/></div></aside></div>
         </>)}
         {tab === 'history' && <>
-          <div className="page-heading"><div><span className="eyebrow">{localize("DAL PROGETTO ALL\u2019ORDINE")}</span><h1>{localize("I tuoi ")}<em>{localize("preventivi.")}</em></h1><p>{localize(publicMode ? 'I tuoi progetti salvati. Conserva i cookie di questo browser per ritrovarli.' : 'Progetti, clienti e offerte. Tutto ritrovabile, anche da un altro dispositivo.')}</p></div><button className="primary" onClick={() => { setTab('config'); setOpened(null); }}><Plus size={17}/>{localize(" Nuovo progetto")}</button></div>
-          {opened ? <section className="card quote-detail"><div className="quote-toolbar"><button className="text-link" onClick={() => setOpened(null)}><ArrowLeft size={16}/>{localize(" Torna all\u2019archivio")}</button><div><a className="secondary" href={`${apiPrefix}/quotes/${opened.id}/pdf?lang=${locale}`}><ArrowDownToLine size={16}/>{localize(" Scarica PDF")}</a><button className="secondary" onClick={() => { const p = workspace.catalog.products.find(p => p.id === opened.snapshot.selection.productId); if (!p) {
+          <div className="page-heading"><div><span className="eyebrow">{localize("DAL PROGETTO ALL\u2019ORDINE")}</span><h1>{localize("I tuoi ")}<em>{localize("preventivi.")}</em></h1><p>{localize(demoMode ? 'I progetti e le impostazioni di questa demo sono salvati in questo browser. Usa solo dati di esempio.' : publicMode ? 'I tuoi progetti salvati. Conserva i cookie di questo browser per ritrovarli.' : 'Progetti, clienti e offerte. Tutto ritrovabile, anche da un altro dispositivo.')}</p></div><button className="primary" onClick={() => { setTab('config'); setOpened(null); }}><Plus size={17}/>{localize(" Nuovo progetto")}</button></div>
+          {opened ? <section className="card quote-detail"><div className="quote-toolbar"><button className="text-link" onClick={() => setOpened(null)}><ArrowLeft size={16}/>{localize(" Torna all\u2019archivio")}</button><div>{demoMode ? <button className="secondary" disabled={busy} onClick={() => void downloadDemoPdf(opened)}><ArrowDownToLine size={16}/>{t("Scarica PDF")}</button> : <a className="secondary" href={`${apiPrefix}/quotes/${opened.id}/pdf?lang=${locale}`}><ArrowDownToLine size={16}/>{localize(" Scarica PDF")}</a>}<button className="secondary" onClick={() => { const p = workspace.catalog.products.find(p => p.id === opened.snapshot.selection.productId); if (!p) {
                 setError('Il prodotto non è più disponibile nel catalogo.');
                 return;
             } setSelection(opened.snapshot.selection); setClient(opened.snapshot.client); setTab('config'); setOpened(null); setToast('Progetto duplicato. Prezzi ricalcolati sul catalogo attuale.'); }}><Copy size={16}/>{localize(" Duplica e ricalcola")}</button></div></div><div className="quote-paper"><div className="quote-letterhead"><div className="brand-name">{opened.snapshot.company.name}<span>{localize(".")}</span></div><div><Status status={opened.status}/><h2>{localize(opened.number)}</h2><p>{localize(date(opened.createdAt))}</p></div></div><div className="quote-addresses"><div><span className="eyebrow">{localize("PREPARATO PER")}</span><h3>{opened.snapshot.client.name}</h3><p>{opened.snapshot.client.address}</p><p>{opened.snapshot.client.email} {opened.snapshot.client.phone}</p></div><div><span className="eyebrow">{localize("IL TUO PROGETTO")}</span><h3>{localize(opened.snapshot.calculation.productName)}</h3><p>{localize(opened.snapshot.calculation.variantLabel)}</p><p>{localize(opened.snapshot.selection.widthCm)}{localize(" \u00D7 ")}{localize(opened.snapshot.selection.depthCm)}{localize(" cm \u00B7 ")}{localize(opened.snapshot.calculation.colorLabel)}</p></div></div><div className="quote-line-table"><div className="quote-table-head"><span>{localize("Descrizione")}</span><span>{localize("Quantit\u00E0")}</span><span>{localize("Importo")}</span></div>{localize(opened.snapshot.calculation.lines.map((l, i) => <div key={i}><span>{localize(l.label)}{localize(l.page && <small>{localize("Listino p. ")}{localize(l.page)}</small>)}</span><span>{localize(l.quantity)}</span><strong>{localize(euro(l.cents))}</strong></div>))}</div><div className="quote-totals"><div><span>{localize("Imponibile")}</span><strong>{localize(euro(opened.snapshot.calculation.subtotalCents))}</strong></div><div><span>{localize("IVA ")}{localize(opened.snapshot.company.vatBasisPoints / 100)}{localize("%")}</span><strong>{localize(euro(opened.snapshot.calculation.vatCents))}</strong></div><div className="final"><span>{localize("Totale")}</span><strong>{localize(euro(opened.snapshot.calculation.totalCents))}</strong></div></div>{localize(opened.status === 'review' || opened.status === 'draft' ? <div className="notice"><TriangleAlert size={17}/><span>{localize(opened.status === 'review' ? 'Richiesta di verifica tecnica e commerciale.' : 'Bozza di progetto.')}{localize(" Questo documento non costituisce un\u2019offerta.")}</span></div> : null)}{opened.snapshot.client.notes && <p className="quote-note">{opened.snapshot.client.notes}</p>}<div className="quote-terms"><p>{localize("Valido fino al ")}{localize(date(opened.snapshot.validUntil))}{localize(".")}</p><p>{localize(opened.snapshot.company.terms)}</p><Source pages={opened.snapshot.calculation.pages}/></div></div><div className="quote-actions">{localize(opened.status === 'issued' && <button className="primary" disabled={busy} onClick={() => void updateQuote('accepted')}><BadgeCheck size={17}/>{localize(" Registra conferma cliente")}</button>)}{localize(!['accepted', 'cancelled'].includes(opened.status) && <button className="secondary" disabled={busy} onClick={() => void updateQuote('cancelled')}>{localize("Annulla documento")}</button>)}<p>{localize("La conferma registra l\u2019ordine internamente. Non invia dati al produttore.")}</p></div></section> : <><div className="archive-stats"><div><FileText /><span>{localize("Documenti in archivio")}<strong>{localize(quotes.length)}</strong></span></div><div><FileCheck2 /><span>{localize("Preventivi emessi")}<strong>{localize(quotes.filter(q => q.status === 'issued').length)}</strong></span></div><div><BadgeCheck /><span>{localize("Confermati")}<strong>{localize(quotes.filter(q => q.status === 'accepted').length)}</strong></span></div></div><section className="card archive-card"><div className="archive-controls"><div className="search-box"><Search size={17}/><input aria-label={t("Cerca preventivi")} placeholder={t("Cerca per cliente, modello o numero\u2026")} value={search} onChange={e => setSearch(e.target.value)}/></div><select aria-label={t("Filtra per stato")} value={filter} onChange={e => setFilter(e.target.value)}><option value="all">{localize("Tutti gli stati")}</option>{localize(Object.entries(statusLabels).map(([id, label]) => <option value={id} key={id}>{localize(label)}</option>))}</select></div>{quotesLoading ? <div className="empty-state"><LoaderCircle className="spin"/><p>{localize("Caricamento archivio\u2026")}</p></div> : !visibleQuotes.length ? <div className="empty-state"><FolderOpen size={40}/><h2>{localize(quotes.length ? 'Nessun risultato' : 'Il primo progetto ti aspetta.')}</h2><p>{localize(quotes.length ? 'Prova a modificare la ricerca.' : 'Configura un prodotto e salva il tuo primo preventivo.')}</p><button className="secondary" onClick={() => setTab('config')}>{localize("Apri configuratore ")}<ArrowRight size={15}/></button></div> : <div className="archive-table"><div className="archive-table-head"><span>{localize("Documento / cliente")}</span><span>{localize("Progetto")}</span><span>{localize("Stato")}</span><span>{localize("Totale")}</span><span /></div>{visibleQuotes.map(q => <button className="archive-row" key={q.id} onClick={() => setOpened(q)}><span><strong>{localize(q.number)}</strong><small>{q.snapshot.client.name}</small></span><span>{localize(q.snapshot.calculation.productName)}<small>{localize(date(q.createdAt))}</small></span><span><Status status={q.status}/></span><strong>{localize(euro(q.snapshot.calculation.totalCents))}</strong><ChevronRight size={17}/></button>)}</div>}<div className="archive-footer">{localize("Ultimi 200 documenti \u00B7 I prezzi salvati restano invariati dopo gli aggiornamenti del catalogo.")}</div></section></>}

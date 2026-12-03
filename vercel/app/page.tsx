@@ -1,2 +1,2 @@
 import Workspace from '../../app/workspace';
-export default function Home() { return <Workspace chatGPTSignIn={false} publicMode />; }
+export default function Home() { return <Workspace chatGPTSignIn={false} demoMode publicMode />; }

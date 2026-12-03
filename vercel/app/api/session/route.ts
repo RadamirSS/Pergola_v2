@@ -1,4 +1,6 @@
-import { signIn } from '../../../lib/gateway';
+import { demoSession, signInDemo } from '../../../lib/demo-session';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const POST = signIn;
+export const GET = demoSession;
+export const POST = signInDemo;

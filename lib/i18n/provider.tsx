@@ -9,6 +9,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const query = new URLSearchParams(window.location.search).get('lang');
     let saved: string | null = null;
     try { saved = localStorage.getItem('pergola.locale'); } catch { /* Browser may disable storage. */ }
+    // Browser preferences are read after hydration so the first render matches the document.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLanguage(normalizeLocale(query ?? saved ?? 'it'));
   }, []);
   useEffect(() => { document.documentElement.lang = locale; }, [locale]);

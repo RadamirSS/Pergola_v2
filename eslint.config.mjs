@@ -7,6 +7,8 @@ const eslintConfig = defineConfig([
   ...nextTs,
   globalIgnores([
     "dist/**",
+    "vercel/.next/**",
+    "vercel/public/**",
     ".vinext/**",
     ".wrangler/**",
     ".sites-runtime/**",
