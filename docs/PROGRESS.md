@@ -32,3 +32,11 @@
 - Italian and Russian PDFs downloaded and had the proper title, total, demo disclaimer and catalogue attribution.
 - Admin login protection, VAT, discounts, installation, delivery, settings, product review, catalogue import/export, issuance, internal confirmation and separate guest archive passed.
 - No unexpected browser console, HTTP or asset errors in the acceptance paths.
+
+## Production acceptance — 3 December 2026
+
+- Production was built from GitHub main and reached `READY`. The [public domain](https://pergola-v2.vercel.app) served the application without a GitHub, Vercel or ChatGPT session.
+- The full browser acceptance passed on the public domain at all three viewport sizes, including reload-safe archive, guest and admin separation, administrative functions and downloaded Italian/Russian PDFs. All 102 catalogue image URLs returned HTTP 200.
+- Anonymous admin session requests returned HTTP 401. The legacy archive proxy URL returned HTTP 404. The v1 main branch still points to the original source SHA.
+- Screenshots: `pergola-v2-desktop.png` and `pergola-v2-mobile.png`, captured on the public domain. The production record below is the tested build preceding this journal-only update.
+- [Tested Vercel production build](https://vercel.com/radamirs-projects-fe4c51cc/pergola-v2/EcitdXTnwb7NonUo5oTd3Km38EuL), source commit `75d739bf14755a1dfa014a75e4dcd5dd509c9941`.
