@@ -30,7 +30,7 @@ export async function createQuotePdf(quote: Quote, locale: Locale = 'it', demoLo
   };
   if (demoLogo) {
     const logo = await pdf.embedPng(demoLogo);
-    page.drawRectangle({ x: 45, y: 765, width: 505, height: 3, color: rgb(.92,.9,.21) });
+    page.drawRectangle({ x: 45, y: 765, width: 505, height: 3, color: rgb(.52,.12,.18) });
     page.drawImage(logo, { x: 454, y: 777, ...logo.scaleToFit(96, 46) });
     page.drawText('Nuccia Tende', { x: 45, y: 789, size: 25, font, color: ink });
     y = 744;

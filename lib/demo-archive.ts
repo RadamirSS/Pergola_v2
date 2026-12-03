@@ -121,12 +121,12 @@ function saveQuote(archive: Archive, input: unknown, admin: boolean) {
   return { quote };
 }
 
-function updateQuote(archive: Archive, id: number, input: unknown) {
+function updateQuote(archive: Archive, id: number, input: unknown, admin: boolean) {
   const quote = archive.quotes.find(entry => entry.quote.id === id)?.quote;
   if (!quote) throw new Error('Preventivo non trovato.');
   const { status } = z.object({ status: z.enum(['accepted', 'cancelled']) }).parse(input);
   if (quote.status === 'cancelled' || quote.status === 'accepted') throw new Error('Il documento ha già uno stato definitivo.');
-  if (status === 'accepted' && quote.status !== 'issued') throw new Error('Si può confermare solo un preventivo emesso.');
+  if (status === 'accepted' && (!admin || quote.status !== 'issued')) throw new Error('Si può confermare solo un preventivo emesso.');
   if (status === 'accepted' && Date.parse(quote.snapshot.validUntil) < Date.now()) {
     throw new Error('Preventivo scaduto: creare una nuova offerta.');
   }
@@ -150,8 +150,8 @@ export async function demoRequest(path: string, options: RequestInit | undefined
       return await withArchive(key, archive => saveQuote(archive, input, admin), true);
     }
     const quoteId = /^\/api\/quotes\/([1-9]\d*)$/.exec(path)?.[1];
-    if (admin && quoteId && method === 'PATCH') {
-      return await withArchive(key, archive => updateQuote(archive, Number(quoteId), input), true);
+    if (quoteId && method === 'PATCH') {
+      return await withArchive(key, archive => updateQuote(archive, Number(quoteId), input, admin), true);
     }
     if (admin && path === '/api/admin' && method === 'PUT') {
       const changes = settingsInput.parse(input);

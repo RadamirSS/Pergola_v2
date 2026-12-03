@@ -9,7 +9,7 @@
 
 ## Branding
 
-- Replaced IC Tende visual branding with the original 600 × 355 PNG from the Nuccia Tende website, a charcoal and awning-yellow theme, mobile layouts and a branded demo PDF template.
+- Replaced IC Tende visual branding with the Nuccia Tende identity. The official website PNG is in the footer. The header, favicon and PDF use a vector redraw of the sun-and-awning NT mark from the customer reference. The reference also sets the burgundy, warm-white and yellow palette.
 - Demo prices are attributed to the IC Tende 2023 catalogue with explicit offer disclaimers.
 - Italian is the initial locale. English and Russian are retained.
 
@@ -19,3 +19,9 @@
 - Vercel admin access is backed by a dedicated `PERGOLA_DEMO_ADMIN_TOKEN`. Legacy backend credentials are unused. The Cloudflare edition has been detached from the v1 project ID.
 - The pricing source and catalogue are byte-identical to v1. A differential run reproduced 17,596 results across all 133 products, including sizes, finishes, options, quantity, VAT, discount, installation and delivery.
 - Vercel deployment and anonymous browser verification are pending.
+
+## Release candidate
+
+- Installed locked dependencies with Node 24, passed TypeScript and 22 unit tests, ran ESLint with zero errors, and built both the inherited Cloudflare edition and the Vercel Next.js edition.
+- Refined colours and logo against both original design references, added self-hosted Latin and Cyrillic font subsets, and preserved guest quote cancellation within the guest archive.
+- Prepared the existing Vercel project for the `vercel` root and verified that its production domain is assigned.
