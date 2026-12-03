@@ -19,7 +19,9 @@ test('demo administrator session is isolated from the legacy backend credentials
   const session = demoSession(request({ headers: { cookie: cookie.split(';')[0] } }));
   assert.equal(session.status, 200);
   assert.equal(session.headers.get('cache-control'), 'no-store');
-  assert.match((await session.json()).archiveKey, /^[A-Za-z0-9_-]{43}$/);
+  const payload: unknown = await session.json();
+  assert.ok(payload && typeof payload === 'object' && 'archiveKey' in payload && typeof payload.archiveKey === 'string');
+  assert.match(payload.archiveKey, /^[A-Za-z0-9_-]{43}$/);
   assert.equal(demoSession(request({ headers: { cookie: '__Host-nuccia_demo_admin=0.forged' } })).status, 401);
   delete process.env.PERGOLA_DEMO_ADMIN_TOKEN;
   assert.equal(demoSession(request({ headers: { cookie } })).status, 401);
